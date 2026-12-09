@@ -9,7 +9,7 @@ var STAGE = ['new', 'review', 'candidate', 'contacted', 'accepted', 'dating', 'c
 var GN = { f: '여성', m: '남성', nb: '논바이너리' };
 var AREA = { pers: '성격', values: '가치관', emo: '정서·애착', future: '결혼·미래', prac: '현실 조건', comm: '갈등·소통', life: '라이프스타일' };
 var CONS = { sens: '민감정보(종교·정치 등) 활용', fin: '경제 정보 활용', match: '매칭 활용(필수)' };
-var S = { me: null, apps: [], matches: [], today: '', f: { q: '', gender: '', state: '', job: '', edu: '', status: '', age1: '', age2: '', test: false }, sel: {}, top: null, topBusy: false };
+var S = { err: '', me: null, apps: [], matches: [], today: '', f: { q: '', gender: '', state: '', job: '', edu: '', status: '', age1: '', age2: '', test: false }, sel: {}, top: null, topBusy: false };
 
 function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function $(s, r) { return (r || document).querySelector(s); }
@@ -26,7 +26,7 @@ function hint(s) { return String(s || '').split('|')[0]; }
 /* ---------- 서버 통신 ---------- */
 function tok() { try { return sessionStorage.getItem(TK); } catch (e) { return null; } }
 function setTok(t) { try { t ? sessionStorage.setItem(TK, t) : sessionStorage.removeItem(TK); } catch (e) {} }
-var ERR = { unauthorized: '로그인이 필요해요.', forbidden: '운영자 권한이 없는 계정이에요.', server_not_configured: '서버 설정(환경변수)이 아직 완료되지 않았어요.', db_error: '데이터베이스 오류가 났어요.', not_found: '대상을 찾을 수 없어요.', not_eligible: '매칭 조건에 맞지 않는 쌍이에요.', inactive: '매칭 대상이 아닌 신청자예요.' };
+var ERR = { unauthorized: '로그인이 필요해요.', forbidden: '운영자 권한이 없는 계정이에요.', server_not_configured: '서버 설정(환경변수)이 아직 완료되지 않았어요.', db_error: '데이터베이스 오류예요. Supabase 에서 supabase_admin.sql 을 실행했는지 확인해 주세요.', not_found: '대상을 찾을 수 없어요.', not_eligible: '매칭 조건에 맞지 않는 쌍이에요.', inactive: '매칭 대상이 아닌 신청자예요.' };
 function api(body) {
   return fetch('/api/admin', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (tok() || '') }, body: JSON.stringify(body) })
     .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'bad_response' }; }).then(function (j) { j._code = r.status; return j; }); })
@@ -112,7 +112,7 @@ function shell(inner, cur) {
   var delReq = S.apps.filter(function (a) { return a.delete_requested; }).length;
   return '<div class="top"><button id="mn" aria-label="메뉴">☰</button><img src="logo.png" alt="미국연애"><span style="width:40px"></span></div><div class="app"><aside class="side" id="sd"><div class="brand"><img src="logo.png" alt="미국연애"><b>ADMIN</b></div><nav class="nav">' +
     NAV.map(function (n) { return '<a href="#/' + n[0] + '" class="' + (cur === n[0] ? 'on' : '') + '">' + n[1] + (n[0] === 'priv' && delReq ? '<span class="c">' + delReq + '</span>' : '') + '</a>'; }).join('') +
-    '</nav><div class="foot">' + esc(S.me.email) + '<br><button class="btn ghost sm" id="lo">로그아웃</button></div></aside><main class="main">' + inner + '</main></div>';
+    '</nav><div class="foot">' + esc(S.me.email) + '<br><button class="btn ghost sm" id="lo">로그아웃</button></div></aside><main class="main">' + (S.err ? '<div class="err" style="margin:0 0 14px"><b>신청 데이터를 불러오지 못했어요.</b><br>' + esc(S.err) + '</div>' : '') + inner + '</main></div>';
 }
 function draw() {
   if (!tok() || !S.me) { loginView(); return; }
@@ -132,7 +132,7 @@ function bind() {
   var sd = $('#sd'); if (sd) sd.onclick = function (e) { if (e.target.tagName === 'A') sd.classList.remove('open'); };
 }
 function loadAll(cb) {
-  api({ action: 'list' }).then(function (j) { if (j.ok) { S.apps = j.apps; S.matches = j.matches; S.today = j.today; } else toast(errText(j)); cb && cb(j); });
+  api({ action: 'list' }).then(function (j) { S.err = j.ok ? '' : errText(j) + (j.status ? ' [' + j.status + (j.code ? ' ' + j.code : '') + (j.msg ? ' · ' + j.msg : '') + ']' : ''); if (j.ok) { S.apps = j.apps; S.matches = j.matches; S.today = j.today; if (j.matchesMissing) toast('매칭 표가 없어요. supabase_admin.sql 을 실행해 주세요.'); } else toast(errText(j)); cb && cb(j); });
 }
 
 /* ---------- 대시보드 ---------- */
