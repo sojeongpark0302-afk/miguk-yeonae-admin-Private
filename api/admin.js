@@ -16,6 +16,8 @@ const LIGHT = 'id,created_at,status,note,name_ko,name_en,gender,state,birth_date
 const PERSON_COLS = 'id,status,name_ko,name_en,gender,state,birth_date,answers,withdrawn,delete_requested,is_test';
 const DETAIL_COLS = 'id,created_at,delete_after,status,note,name_en,name_ko,email,phone,birth_date,gender,state,lang,answers,share,pna,withdrawn,delete_requested,is_test';
 
+// DB 오류 요약: 상태 코드와 오류 종류만 알려 줘요 (개인정보 없음)
+const dbErr = (r, error) => ({ ok: false, error: error || 'db_error', status: r && r.status || 0, code: (r && r.data && r.data.code) || null, msg: String((r && r.data && r.data.message) || '').slice(0, 160) });
 const fail = (res, code, error) => C.send(res, code, { ok: false, error });
 
 /* ---------- 매칭용 사람 객체 만들기 ---------- */
@@ -60,13 +62,12 @@ const actions = {
     let r = await C.restAll(`applications?select=${LIGHT},job:answers->>30,edu:answers->>26&order=created_at.desc`);
     if (!r.ok) {   // JSON 경로 선택이 안 되는 환경이면, 답변을 서버에서만 읽어 필요한 값만 꺼내요
       const f = await C.restAll(`applications?select=${LIGHT},answers&order=created_at.desc`, 100);
-      if (!f.ok) return { ok: false, error: 'db_error' };
+      if (!f.ok) { const t = await C.rest(`applications?select=id&limit=1`); return dbErr(t.ok ? f : t); }
       r = { data: f.data.map(x => { const a = x.answers || {}; delete x.answers; x.job = a['30'] || null; x.edu = a['26'] || null; return x; }) };
     }
-    const m = await C.restAll('matches?select=*&order=created_at.desc');
-    if (!m.ok) return { ok: false, error: 'db_error_matches' };
+    const m = await C.restAll('matches?select=*&order=created_at.desc');   // matches 표가 아직 없으면(SQL 미실행) 빈 목록으로 두고 안내해요
     const rows = r.data.map(x => Object.assign(x, { age: C.ageOf(x.birth_date) }));
-    return { ok: true, apps: rows, matches: m.data, today: new Date().toISOString().slice(0, 10) };
+    return { ok: true, apps: rows, matches: m.ok ? m.data : [], matchesMissing: !m.ok, today: new Date().toISOString().slice(0, 10) };
   },
 
   async get(ctx, b) {
