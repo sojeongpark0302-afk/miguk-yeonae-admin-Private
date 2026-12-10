@@ -13,7 +13,7 @@
   };
   const IMP_MULT = [0.6, 1, 1.25, 1.5];           // importance -> area weight multiplier
   const IMP_W = [0, 1, 1.6, 2.2];                  // importance -> per-item weight in practical area
-  const METRO = { NY: 'nyc', NJ: 'nyc', CT: 'nyc', MA: 'bos', PA: 'phl', DC: 'dc', MD: 'dc', VA: 'dc', OT: 'other' };
+  const METRO = { NY: 'nyc', NJ: 'nyc', CT: 'nyc', MA: 'bos', NH: 'bos', RI: 'bos', ME: 'bos', VT: 'bos', PA: 'phl', DE: 'phl', DC: 'dc', MD: 'dc', VA: 'dc', WV: 'dc', NC: 'se', SC: 'se', GA: 'se', FL: 'se', TN: 'se', AL: 'se', MS: 'se', KY: 'se', OH: 'mw', MI: 'mw', IN: 'mw', IL: 'mw', WI: 'mw', MN: 'mw', IA: 'mw', MO: 'mw', ND: 'mw', SD: 'mw', NE: 'mw', KS: 'mw', TX: 'tx', OK: 'tx', AR: 'tx', LA: 'tx', AZ: 'sw', NM: 'sw', NV: 'sw', UT: 'sw', CO: 'sw', CA: 'ca', HI: 'ca', WA: 'pnw', OR: 'pnw', ID: 'pnw', MT: 'pnw', WY: 'pnw', AK: 'pnw', OT: 'other' };
   const EDU_IDX = { hs: 0, assoc: 1, bach: 2, mast: 3, doc: 4, prof: 4 };
   const INC_IDX = { i0: 0, i1: 1, i2: 2, i3: 3 };
   const AXD = {
@@ -198,7 +198,7 @@
   }, { dir: 1, imp: 'financial' });
   S('finatt', 'prac', 1, ['저축과 소비에 대한 태도', 'Attitudes toward saving and spending'], (A, B) => simAx(mean([val5(A, 40), val5(A, 41)]), mean([val5(B, 40), val5(B, 41)]), 0.8), { dir: 1, imp: 'financial' });
   S('region', 'prac', 1.2, ['거주 지역과 거리', 'Region and distance'], (A, B) => {
-    const m = metro(B), l = list(A, 133); if (!m || !metro(A)) return null; const same = metro(A) === m; const d = opt(A, 134);
+    const m = metro(B), l = list(A, 133); if (!m || !metro(A)) return null; if (l.includes('us')) return 100; const same = metro(A) === m; const d = opt(A, 134);
     if (!same && d === 'no') return 0; if (!l.length) return same ? 100 : ({ yes: 80, cond: 55 }[d] ?? null);
     if (l.includes(m)) return 100; return { yes: 75, cond: 45, no: 0 }[d] ?? 40;
   }, { dir: 1, imp: 'region' });
@@ -247,7 +247,7 @@
       case 'job': { const l = list(U, 130); if (!l.length) return true; const b = ind(C); return b ? l.includes(b) : null; }
       case 'financial': case 'income': { const r = opt(U, 131); if (!r || r === 'any') return true; if (!consent(U, 'fin') || !consent(C, 'fin')) return null; const b = opt(C, 36); return b && b !== 'na' ? INC_IDX[b] >= INC_IDX[r] : null; }
       case 'family': { const a = U.ans[49], b = C.ans[49]; return a && b ? Math.abs(a - b) <= 1 : null; }
-      case 'region': { const l = list(U, 133), m = metro(C); if (!m) return null; if (!l.length) return true; return l.includes(m) || opt(U, 134) === 'yes' || (opt(U, 134) === 'cond' && metro(U) === m); }
+      case 'region': { const l = list(U, 133), m = metro(C); if (!m) return null; if (!l.length || l.includes('us')) return true; return l.includes(m) || opt(U, 134) === 'yes' || (opt(U, 134) === 'cond' && metro(U) === m); }
       case 'religion': { const r = opt(U, 135); if (!r || r === 'any' || r === 'na') return true; if (!consent(U, 'sens') || !consent(C, 'sens')) return null; const o = opt(C, 62); if (!o || o === 'na') return null; const lv = +o[1]; if (r === 'faith') return lv >= 4; if (r === 'secular') return lv <= 2; const mine = opt(U, 62); return mine && mine !== 'na' ? Math.abs(lv - +mine[1]) <= 1 : null; }
       case 'culture': { const l = list(U, 136); if (!l.length) return true; const r = l.map(k => cultCheck(k, C)); if (r.includes(null)) return null; return r.every(x => x === 1); }
       case 'marriage': { const a = opt(U, 118), b = opt(C, 118), c = opt(U, 116), d = opt(C, 116); if (!a || !b || !c || !d) return null; return !((a === 'yes' && b === 'no') || (a === 'no' && b === 'yes')) && !((c === 'marriage' && d === 'explore') || (c === 'explore' && d === 'marriage')); }
