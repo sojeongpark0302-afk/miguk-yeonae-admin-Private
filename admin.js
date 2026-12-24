@@ -20,7 +20,7 @@ function nm(a) { return a.name_ko || a.name_en || ('#' + ref(a.id)); }
 function bandOf(a) { return a == null ? '미상' : a < 25 ? '24세 이하' : a < 30 ? '25–29' : a < 35 ? '30–34' : a < 40 ? '35–39' : a < 45 ? '40–44' : '45세 이상'; }
 var BANDS = ['24세 이하', '25–29', '30–34', '35–39', '40–44', '45세 이상', '미상'];
 function opt(q, k) { var o = q && q.opts && q.opts.filter(function (x) { return x.k === k; })[0]; return o ? o.ko : k; }
-function toast(m) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2400); }
+function toast(m) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, m.length > 40 ? 14000 : 2400); }
 function hint(s) { return String(s || '').split('|')[0]; }
 
 /* ---------- 서버 통신 ---------- */
@@ -33,7 +33,7 @@ function api(body) {
     .then(function (j) { if (j._code === 401 || (j._code === 403 && body.action === 'me')) { setTok(null); S.me = null; draw(); } return j; })
     .catch(function () { return { ok: false, error: 'network' }; });
 }
-function errText(j) { return (j && (ERR[j.error] || j.why || j.reason)) || ('오류: ' + (j && j.error || '알 수 없음')); }
+function errText(j) { var m = (j && (ERR[j.error] || j.why || j.reason)) || ('오류: ' + (j && j.error || '알 수 없음')); if (j && j.error === 'db_error' && (j.status || j.code || j.msg)) m += ' [' + [j.status, j.code, j.msg].filter(Boolean).join(' · ') + ']'; return m; }
 
 /* ---------- 답변 보기 좋게 바꾸기 ---------- */
 function fmt(q, v, ans) {
