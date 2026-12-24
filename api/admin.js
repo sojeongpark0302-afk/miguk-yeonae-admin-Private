@@ -29,9 +29,10 @@ function person(r) {
   return { id: r.id, name: [r.name_ko, r.name_en], ans, consents, status: isActive(r) ? 'approved' : 'inactive', synthetic: false, _row: r };
 }
 function brief(p) { const r = p._row; return { id: r.id, name_ko: r.name_ko, name_en: r.name_en, gender: r.gender, state: r.state, age: C.ageOf(r.birth_date), status: r.status, active: p.status === 'approved' }; }
+let lastDb = null;   // 가장 최근 DB 실패 정보 (오류 원인 표시용)
 async function loadPeople() {
   const r = await C.restAll(`applications?select=${PERSON_COLS}&order=created_at.asc`, 100);
-  if (!r.ok) return null; return r.data.map(person);
+  if (!r.ok) { lastDb = r; return null; } return r.data.map(person);
 }
 function mustChecks(X, Y) {
   return EN.musts(X).map(k => ({ key: k, ok: EN.checkKey(X, Y, k) }));
@@ -134,7 +135,7 @@ const actions = {
 
   async matchPair(ctx, b) {
     if (!C.UUID.test(b.a || '') || !C.UUID.test(b.b || '') || b.a === b.b) return { ok: false, error: 'bad_id' };
-    const people = await loadPeople(); if (!people) return { ok: false, error: 'db_error' };
+    const people = await loadPeople(); if (!people) return dbErr(lastDb);
     const A = people.find(p => p.id === b.a), B = people.find(p => p.id === b.b); if (!A || !B) return { ok: false, error: 'not_found' };
     // 비활성 상태여도 운영자가 볼 수 있게, 비교용으로만 활성 상태로 바꿔서 계산해요 (자격 여부는 elig 로 따로 표시)
     return Object.assign({ ok: true, a: brief(A), b: brief(B), people: [answersOf(A), answersOf(B)] }, pairInfo(A, B, EN.DEFAULT_W));
@@ -145,7 +146,7 @@ const actions = {
     if (!PAIR_STATUS.includes(b.status)) return { ok: false, error: 'bad_status' };
     if (b.note != null && (typeof b.note !== 'string' || b.note.length > 2000)) return { ok: false, error: 'bad_note' };
     const [a, c] = [b.a, b.b].sort();
-    const people = await loadPeople(); if (!people) return { ok: false, error: 'db_error' };
+    const people = await loadPeople(); if (!people) return dbErr(lastDb);
     const A = people.find(p => p.id === a), B = people.find(p => p.id === c); if (!A || !B) return { ok: false, error: 'not_found' };
     const e = EN.elig(A, B, {}); let forced = false;
     if (!e.ok && ['candidate', 'approved'].includes(b.status)) {
@@ -160,7 +161,7 @@ const actions = {
     let r;
     if (ex.ok && ex.data && ex.data[0]) r = await C.rest(`matches?id=eq.${ex.data[0].id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: row });
     else r = await C.rest('matches', { method: 'POST', headers: { Prefer: 'return=representation' }, body: Object.assign({ created_by: ctx.email }, row) });
-    if (!r.ok) return { ok: false, error: 'db_error' };
+    if (!r.ok) return dbErr(r);
     await C.audit(ctx.email, 'match_' + b.status, a + '|' + c, forced ? 'forced by operator' : null);
     return { ok: true, match: Array.isArray(r.data) ? r.data[0] : null };
   },
